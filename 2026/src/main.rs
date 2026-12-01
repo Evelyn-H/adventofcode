@@ -12,7 +12,7 @@ use took::Took;
 struct Args {
     /// day to run (if not given all days will be run in sequence)
     #[arg(short, long)]
-    day: Option<usize>,
+    day: Option<String>,
 
     /// run each day multiple times to get a more representative time estimate
     #[arg(short, long, default_value_t = false)]
@@ -75,7 +75,10 @@ fn main() {
     };
 
     if let Some(day) = args.day {
-        if let Some(&(name, solver)) = DAYS.get(day - 1) {
+        if let Some(&(name, solver)) = DAYS
+            .iter()
+            .find(|(name, _)| name == &day || name == &format!("day{day}"))
+        {
             run_day(name, solver);
         } else {
             eprintln!("day not found!")

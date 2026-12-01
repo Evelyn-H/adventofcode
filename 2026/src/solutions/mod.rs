@@ -1,2 +1,2 @@
-pub mod day01;
-pub mod day02;
+pub mod day01a;
+pub mod day01b;
