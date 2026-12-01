@@ -19,5 +19,9 @@ pub fn solve(input: &str) -> String {
     let contraptions = i_cant_hold_all_these_things();
     let apparatuses = i_cant_hold_all_these_things();
 
+    // tho honestly, not sure what the move is.
+    // i could sort and then grab the first three, but that costs me a whole vec allocation and more sorting than is strictly necessary
+    // the overhead of removing hashmap entries in my version is also def superfluous.
+    // i suppose a manual fold call is the move, one iteration, no allocations. but that's such a pain...
     (gizmos * contraptions * apparatuses).to_string()
 }
