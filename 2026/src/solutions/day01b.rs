@@ -1,23 +1,41 @@
 use std::collections::HashMap;
 
 pub fn solve(input: &str) -> String {
-    let mut counts: HashMap<&str, usize> = HashMap::new();
-    for id in input.lines() {
+    let mut counts: HashMap<usize, usize> = HashMap::new();
+    for id in input.lines().map(|line| line.parse::<usize>().unwrap()) {
         *counts.entry(id).or_default() += 1;
     }
 
-    let mut i_cant_hold_all_these_things = || -> usize {
-        let (&id, _) = counts.iter().min_by(|a, b| a.1.cmp(b.1)).unwrap();
-        counts.remove(id);
-        id.parse::<usize>().unwrap()
-    };
+    // ok just one iteration this time. and no deleting hashmap entries.
 
-    // this is three iterations for what could be done in one,
-    // but yknow i really don't feel like manually dragging along state for three max values in a reduce call
-    // we can hide all our sins in the constants of our O(n)
-    let thingamabobs = i_cant_hold_all_these_things();
-    let thingamajigs = i_cant_hold_all_these_things();
-    let screws = i_cant_hold_all_these_things();
+    let mut crates = counts.iter();
+    // to avoid Options everywhere we just prefill these with the first three and then iterate over the rest
+    let mut thingamabobs: (&usize, &usize) = crates.next().unwrap();
+    let mut thingamajigs: (&usize, &usize) = crates.next().unwrap();
+    let mut screws: (&usize, &usize) = crates.next().unwrap();
 
-    (thingamabobs * thingamajigs * screws).to_string()
+    for candidate in crates {
+        // cursed conditionals
+        // tho basically we're just checking which of the three is highest and then if that one is higher than the candidate
+        // if so, swap it out
+        if thingamabobs.1 >= thingamajigs.1
+            && thingamabobs.1 >= screws.1
+            && candidate.1 < thingamabobs.1
+        {
+            thingamabobs = candidate
+        } else if thingamajigs.1 >= thingamabobs.1
+            && thingamajigs.1 >= screws.1
+            && candidate.1 < thingamajigs.1
+        {
+            thingamajigs = candidate
+        } else if screws.1 >= thingamabobs.1 && screws.1 >= thingamajigs.1 && candidate.1 < screws.1
+        {
+            screws = candidate
+        }
+    }
+
+    // all that effort, and upon benchmarking this is basically still the same as my first solution, if not a touch slower.
+    // it might scale better tho asymptotically. i think...
+
+    (thingamabobs.0 * thingamajigs.0 * screws.0).to_string()
 }
