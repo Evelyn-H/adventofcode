@@ -19,7 +19,7 @@ struct Args {
     benchmark: bool,
 
     /// number of runs for each day when benchmarking
-    #[arg(short, long, default_value_t = 10, requires = "benchmark")]
+    #[arg(short, long, default_value_t = 100, requires = "benchmark")]
     runs: usize,
 }
 
@@ -55,13 +55,13 @@ fn measure<F: FnMut()>(runs: usize, mut f: F) -> Stats {
 fn main() {
     let args = Args::parse();
 
-    let run_day = |name: &str, solver: Solver| {
+    let run_day = |name: &str, file: &str, solver: Solver| {
         println!("== {name} == ");
         // read input outside of measurements
-        let input = fs::read_to_string(format!("inputs/{}.txt", name)).expect("missing input file");
+        let input = fs::read_to_string(format!("inputs/{}", file)).expect("missing input file");
         let solution = solver(&input); // doubles as warmup if benchmarking
         if args.benchmark {
-            println!("(benchmarking)");
+            println!("(benchmarking, {} runs)", args.runs);
             let stats = measure(args.runs, || {
                 solver(&input);
             });
@@ -75,17 +75,17 @@ fn main() {
     };
 
     if let Some(day) = args.day {
-        if let Some(&(name, solver)) = DAYS
+        if let Some(&(name, file, solver)) = DAYS
             .iter()
-            .find(|(name, _)| name == &day || name == &format!("day{day}"))
+            .find(|(name, _, _)| name == &day || name == &format!("day{day}"))
         {
-            run_day(name, solver);
+            run_day(name, file, solver);
         } else {
             eprintln!("day not found!")
         }
     } else {
-        for &(name, solver) in DAYS {
-            run_day(name, solver);
+        for &(name, file, solver) in DAYS {
+            run_day(name, file, solver);
         }
     }
 }

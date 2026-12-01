@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 pub fn solve(input: &str) -> String {
     let mut counts: HashMap<&str, usize> = HashMap::new();
-    for id in input.split('\n') {
+    for id in input.lines() {
         *counts.entry(id).or_default() += 1;
     }
 
