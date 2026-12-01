@@ -8,7 +8,7 @@ pub fn solve(input: &str) -> String {
 
     let mut i_cant_hold_all_these_things = || -> usize {
         let (&id, _) = counts.iter().min_by(|a, b| a.1.cmp(b.1)).unwrap();
-        let a = counts.remove(id);
+        counts.remove(id);
         id.parse::<usize>().unwrap()
     };
 
