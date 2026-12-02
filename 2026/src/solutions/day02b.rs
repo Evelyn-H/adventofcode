@@ -24,19 +24,19 @@ pub fn solve(input: &str) -> String {
         (LEN + target - location % LEN - 1) % LEN + 1
     };
 
-    let mut location = 0;
-
-    while !counts.is_empty() {
-        // find the next best waypoint to move to based on our current location
-        let (&&next_kind, &count) = counts
-            .iter()
-            .max_by(|x, y| distance(location, **x.0).cmp(&distance(location, **y.0)))
-            .unwrap(); // should be safe cause we know counts isn't empty
-        // we take `distance` steps once and then for all the remaining waypoints of that kind we take LEN steps
-        location += distance(location, next_kind) + (count - 1) * LEN;
-        // and remove all the used waypoints
-        counts.remove(&next_kind);
-    }
-
-    location.to_string()
+    // the order in which we wanna go though the kinds of waypoints is always the same.
+    // 0 first (if it exists) cause that's the one we start at,
+    // and then going backwards though the remaining ones to always maximise distance to the next one
+    counts
+        .iter()
+        // similar trick here to the distance calculation
+        // the (kind-1)%LEN ensures zero goes first, the +LEN just enures it doesn't go negative and change the mod semantics
+        // and then we subtract that all from MAX to sort in reverse. we could just negate it but it's a usize, so this will do
+        .sorted_by_key(|(kind, _count)| usize::MAX - (LEN + ***kind - 1) % LEN)
+        // now that we've got them all in order we just fold over them to calculate the total distance traveled
+        .fold(0, |location, (next_kind, count)| {
+            // we take `distance` steps once and then for all the remaining waypoints of that kind we take LEN steps
+            location + distance(location, **next_kind) + (*count - 1) * LEN
+        })
+        .to_string()
 }
