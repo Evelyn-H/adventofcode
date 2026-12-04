@@ -1,41 +1,37 @@
-use itertools::Itertools;
-
 const MISSING: char = '?';
 
 pub fn solve(input: &str) -> String {
     // ezpz, basically exactly the same as the previous day
     // except we read the input as one long barcode and therefore also don't iterate over barcodes
-    // all the processing is identical
     let barcode: Vec<char> = input.chars().filter(|c| !c.is_whitespace()).collect();
 
-    // the intuition here is that after chunking the barcode, we put the chunks underneath each other
-    // and then check each column for conflicts. if there are none then a program of this length exists
-    let check_length = |barcode: &[char], program_length: usize| {
-        // println!("checking length {program_length}");
+    // even on the long barcode we're still finishing in ~100ms, but that feels excessive.
+    // i suspect it's largely because of all the collect_vec we're doing.
+    // it's a lot of unecessary allocation and iterator shenanigans...
+    // so let's use the same core strategy, but just write the imperative loop ourself
+    // turns out this gets us well below 1ms! much better ^^
+    // also arguably cleaner :p
 
-        // chunk barcode based on the given length
-        let chunks = barcode
-            .chunks(program_length)
-            .map(|chunk| {
-                chunk
-                    .into_iter()
-                    .pad_using(program_length, |_| &MISSING)
-                    .collect_vec()
-            })
-            .collect_vec();
-
-        // and then flip our perspective to columns instead
-        let cols = (0..program_length)
-            .map(|i| chunks.iter().map(|c| c[i]).collect_vec())
-            .collect_vec();
-
-        // then we just filter out and ? and see if there's more than one unique element left
-        // if so, a program of this length cannot exist so we can exit early
-        for col in cols {
-            // println!("col: {col:?}");
-            let unique = col.iter().filter(|&&&c| c != MISSING).unique().count();
-            if unique > 1 {
-                return false;
+    let check_length = |barcode: &[char], length: usize| {
+        // calculate total number of rows to check
+        let rows = barcode.len() / length + if barcode.len() % length > 0 { 1 } else { 0 };
+        // then check each row to see if there's a conflict
+        for col in 0..length {
+            // to keep track of potential conflicts
+            let mut instruction: Option<char> = None;
+            for row in 0..rows {
+                let code = barcode.get(col + row * length).filter(|c| **c != MISSING);
+                if let Some(code) = code {
+                    if let Some(i) = instruction
+                        && i != *code
+                    {
+                        // we found a conflict, this length program is too short
+                        return false;
+                    } else {
+                        // remember this code to see if the rest of the column stays valid
+                        instruction = Some(*code);
+                    }
+                }
             }
         }
         true
