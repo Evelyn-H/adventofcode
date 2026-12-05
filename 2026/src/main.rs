@@ -48,7 +48,7 @@ fn measure<F: FnMut()>(runs: usize, mut f: F) -> Stats {
     Stats {
         min,
         max,
-        mean: sum / runs as u32,
+        mean: sum / u32::try_from(runs).unwrap(),
     }
 }
 
@@ -58,7 +58,7 @@ fn main() {
     let run_day = |name: &str, file: &str, solver: Solver| {
         println!("== {name} == ");
         // read input outside of measurements
-        let input = fs::read_to_string(format!("inputs/{}", file)).expect("missing input file");
+        let input = fs::read_to_string(format!("inputs/{file}")).expect("missing input file");
         let solution = solver(&input); // doubles as warmup if benchmarking
         if args.benchmark {
             println!("(benchmarking, {} runs)", args.runs);
@@ -68,10 +68,10 @@ fn main() {
             println!("min: {}", Took::from_std(stats.min));
             println!("mean: {}", Took::from_std(stats.mean));
             println!("max: {}", Took::from_std(stats.max));
-            println!("");
+            println!();
         }
         println!("solution: {solution}");
-        println!("");
+        println!();
     };
 
     if let Some(day) = args.day {
@@ -81,7 +81,7 @@ fn main() {
         {
             run_day(name, file, solver);
         } else {
-            eprintln!("day not found!")
+            eprintln!("day not found!");
         }
     } else {
         for &(name, file, solver) in DAYS {

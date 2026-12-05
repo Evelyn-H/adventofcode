@@ -1,6 +1,7 @@
 pub type Solver = fn(&str) -> String;
 
 pub mod solutions;
+#[allow(clippy::wildcard_imports)]
 use crate::solutions::*;
 
 pub static DAYS: &[(&str, &str, Solver)] = &[

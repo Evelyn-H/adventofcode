@@ -14,7 +14,7 @@ pub fn solve(input: &str) -> String {
 
     let check_length = |barcode: &[char], length: usize| {
         // calculate total number of rows to check
-        let rows = barcode.len() / length + if barcode.len() % length > 0 { 1 } else { 0 };
+        let rows = barcode.len() / length + usize::from(!barcode.len().is_multiple_of(length));
         // then check each row to see if there's a conflict
         for col in 0..length {
             // to keep track of potential conflicts
@@ -27,10 +27,9 @@ pub fn solve(input: &str) -> String {
                     {
                         // we found a conflict, this length program is too short
                         return false;
-                    } else {
-                        // remember this code to see if the rest of the column stays valid
-                        instruction = Some(*code);
                     }
+                    // remember this code to see if the rest of the column stays valid
+                    instruction = Some(*code);
                 }
             }
         }
@@ -39,7 +38,7 @@ pub fn solve(input: &str) -> String {
 
     let check_barcode = |barcode: &[char]| -> usize {
         for len in 1..barcode.len() {
-            if check_length(&barcode, len) {
+            if check_length(barcode, len) {
                 return len;
             }
         }

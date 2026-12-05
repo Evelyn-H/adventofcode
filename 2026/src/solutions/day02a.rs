@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-const WAYPOINTS: &'static [char] = &['r', 'o', 'y', 'g', 'b', 'v']; // repeats
+const WAYPOINTS: &[char] = &['r', 'o', 'y', 'g', 'b', 'v']; // repeats
 const LEN: usize = WAYPOINTS.len();
 
 pub fn solve(input: &str) -> String {

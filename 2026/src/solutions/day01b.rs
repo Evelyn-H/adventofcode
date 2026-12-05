@@ -22,15 +22,15 @@ pub fn solve(input: &str) -> String {
             && thingamabobs.1 >= screws.1
             && candidate.1 < thingamabobs.1
         {
-            thingamabobs = candidate
+            thingamabobs = candidate;
         } else if thingamajigs.1 >= thingamabobs.1
             && thingamajigs.1 >= screws.1
             && candidate.1 < thingamajigs.1
         {
-            thingamajigs = candidate
+            thingamajigs = candidate;
         } else if screws.1 >= thingamabobs.1 && screws.1 >= thingamajigs.1 && candidate.1 < screws.1
         {
-            screws = candidate
+            screws = candidate;
         }
     }
 

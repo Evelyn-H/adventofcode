@@ -5,20 +5,20 @@ pub fn solve(input: &str) -> String {
         .map(|line| line.chars().map(|c| c == '#').collect())
         .collect();
 
-    let rows = grid.len() as i32;
-    let cols = grid[0].len() as i32;
+    let rows = grid.len().cast_signed();
+    let cols = grid[0].len().cast_signed();
 
     // lil helper to read the grid with permissive bounds
     // just always returns false if we try to read outside the grid
     // updated from part one to also take negative numbers
-    let cell = |x: i32, y: i32| {
+    let cell = |x: isize, y: isize| {
         if x < 0 || y < 0 {
             false
         } else {
             *grid
                 // as usize conversions are safe cause we already checked for <0
-                .get(y as usize)
-                .and_then(|row| row.get(x as usize))
+                .get(y.cast_unsigned())
+                .and_then(|row| row.get(x.cast_unsigned()))
                 .unwrap_or(&false)
         }
     };
@@ -30,7 +30,7 @@ pub fn solve(input: &str) -> String {
     // so we can parametrise it to check for rotations as well
     // cause the rotations are essentially just an offset that moves each corner the same distance but in a different direction
     // passing in an offset of zero is equivalent to the part 1 check
-    let check = |left, y, offset: i32| {
+    let check = |left, y, offset: isize| {
         let mut total = 0;
         // find the other trees on this row to the right of it
         for right in (left + 1)..cols {
@@ -41,7 +41,7 @@ pub fn solve(input: &str) -> String {
                 // d is calculated as just the horizontal distance between the left and right trees
                 // we're not taking the offset into account, so in practice the square may be much larger
                 // since we're essentially transforming the grid aligned square into a rotated square by spiraling the corners out
-                let d: i32 = right - left; // should always be positive by construction
+                let d: isize = right - left; // should always be positive by construction
                 let below = y + d;
                 // bottom left cell is offset leftwards
                 // and bottom right cell is offset leftwards and downwards

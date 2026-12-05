@@ -15,7 +15,7 @@ pub fn solve(input: &str) -> String {
             .chunks(program_length)
             .map(|chunk| {
                 chunk
-                    .into_iter()
+                    .iter()
                     .pad_using(program_length, |_| &MISSING)
                     .collect_vec()
             })
@@ -40,7 +40,7 @@ pub fn solve(input: &str) -> String {
 
     let check_barcode = |barcode: &[char]| -> usize {
         for len in 1..barcode.len() {
-            if check_length(&barcode, len) {
+            if check_length(barcode, len) {
                 return len;
             }
         }
