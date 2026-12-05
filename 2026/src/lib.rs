@@ -13,4 +13,6 @@ pub static DAYS: &[(&str, &str, Solver)] = &[
     ("day03b", "03.txt", day03b::solve),
     ("day04a", "04.txt", day04a::solve),
     ("day04b", "04.txt", day04b::solve),
+    ("day05a", "05.txt", day05a::solve),
+    ("day05b", "05.txt", day05b::solve),
 ];
