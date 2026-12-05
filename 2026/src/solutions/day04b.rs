@@ -1,7 +1,7 @@
 const MISSING: char = '?';
 
 pub fn solve(input: &str) -> String {
-    // ezpz, basically exactly the same as the previous day
+    // ezpz, basically exactly the same as 04a
     // except we read the input as one long barcode and therefore also don't iterate over barcodes
     let barcode: Vec<char> = input.chars().filter(|c| !c.is_whitespace()).collect();
 
