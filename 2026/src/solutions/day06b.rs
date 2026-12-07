@@ -1,35 +1,11 @@
-use std::{
-    cmp::Ordering,
-    collections::{BinaryHeap, HashMap, HashSet, VecDeque},
-};
+use std::collections::{HashMap, HashSet};
 
-use itertools::Itertools;
+use itertools::{Itertools, iproduct};
 
-#[derive(Debug, Clone, Eq, PartialEq)]
-struct Open {
+#[derive(Debug, Clone, Eq, PartialEq, Hash, Copy)]
+struct Point {
     x: usize,
     y: usize,
-    placed_neighbors: HashSet<usize>,
-}
-
-// impl `Ord` so we can have our priority queue sort shortest-first
-impl Ord for Open {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .placed_neighbors
-            .len()
-            .cmp(&self.placed_neighbors.len())
-            // and then as a deterministic tie-breaker
-            .then_with(|| self.x.cmp(&other.x))
-            .then_with(|| self.y.cmp(&other.y))
-    }
-}
-
-// also gotta impl this cause rust says so
-impl PartialOrd for Open {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
 }
 
 pub fn solve(input: &str) -> String {
@@ -57,68 +33,214 @@ pub fn solve(input: &str) -> String {
     // or rather, _a_ grid. it could still be rotated or flipped at this point
     // but we'll deal with that later
     let size = f32::sqrt(map.len() as f32) as usize;
-    let mut grid: Vec<Vec<usize>> = (0..size).map(|_| Vec::with_capacity(size)).collect_vec();
-    // find the 4 corners
+    let mut grid: Vec<Vec<usize>> = (0..size)
+        .map(|_| (0..size).map(|_| 0).collect_vec())
+        .collect_vec();
+
+    // first find the 4 corners
     let corners = map.iter().filter(|n| n.1.len() == 2).collect_vec();
     // then arbitrarily pick one to start with
     let start = *corners[0].0;
     grid[0][0] = start;
+    // println!("started with {start}");
+
     // and also arbitrarily place its neighbors.
     // once this is done there's no more ambiguity left
     let mut start_neighbors = map[&start].iter();
     grid[0][1] = *start_neighbors.next().unwrap();
     grid[1][0] = *start_neighbors.next().unwrap();
-    // remove the placed nodes from the map
-    map.remove(&start);
-    // and remove start node from the neighbor lists of its neighbors
-    map.get_mut(&grid[0][1]).unwrap().remove(&start);
-    map.get_mut(&grid[1][0]).unwrap().remove(&start);
+    // println!("with {} to the right and {} below", grid[1][0], grid[0][1]);
 
     // keep track of open spots next to nodes we've placed
     // initialised with the three spots next to the three starting nodes we placed
-    let mut open: BinaryHeap<Open> = BinaryHeap::new();
-    open.push(Open {
-        x: 2,
-        y: 0,
-        placed_neighbors: [grid[0][1]].into_iter().collect(),
-    });
-    open.push(Open {
-        x: 0,
-        y: 1,
-        placed_neighbors: [grid[0][1], grid[1][0]].into_iter().collect(),
-    });
-    open.push(Open {
-        x: 0,
-        y: 2,
-        placed_neighbors: [grid[1][0]].into_iter().collect(),
-    });
+    let mut open: HashSet<Point> = HashSet::new();
+    open.insert(Point { x: 2, y: 0 });
+    open.insert(Point { x: 1, y: 1 });
+    open.insert(Point { x: 0, y: 2 });
+    // and also a set of all the nodes we're done placing
+    let mut done: HashSet<Point> = HashSet::new();
+    done.insert(Point { x: 0, y: 0 });
+    done.insert(Point { x: 1, y: 0 });
+    done.insert(Point { x: 1, y: 1 });
 
-    // now there's no more ambiguity left and we're off to the races
-    while let Some(next) = open.pop() {
-        // find the intersection of remaining neighbors of the neigbors
-        if next.placed_neighbors.len() < 2 {
-            todo!();
-            continue;
+    // and we also gotta remove any references to placed nodes
+    // so we can whittle down the remaining unplaced neighbors for a given spot
+    let clear_references = |map: &mut HashMap<usize, HashSet<usize>>, node: usize| {
+        for neighbors in map.values_mut() {
+            neighbors.remove(&node);
         }
-        // if we did everything right we should only ever need two here
-        let mut placed = next.placed_neighbors.iter();
-        let a = *placed.next().unwrap();
-        let b = *placed.next().unwrap();
-        let mut intersection = map.get(&a).unwrap().intersection(map.get(&b).unwrap());
-        // in theory there should only be one. we're being real sloppy here
-        let to_place = *intersection.next().unwrap();
-        // and place it
+    };
+    clear_references(&mut map, start);
+    clear_references(&mut map, grid[0][1]);
+    clear_references(&mut map, grid[1][0]);
+
+    let get_possibilities = |map: &HashMap<usize, HashSet<usize>>,
+                             grid: &Vec<Vec<usize>>,
+                             open: &Point|
+     -> (Vec<usize>, Option<usize>, Option<usize>) {
+        let left = grid
+            .get(open.x - 1)
+            .and_then(|g| g.get(open.y))
+            .unwrap_or(&0);
+        let top = grid
+            .get(open.x)
+            .and_then(|g| g.get(open.y - 1))
+            .unwrap_or(&0);
+
+        // println!("left {left}, top {top}");
+
+        let left_n = map.get(left);
+        let top_n = map.get(top);
+        match (left_n, top_n) {
+            (None, None) => todo!(),
+            (None, Some(top_n)) => (top_n.iter().copied().collect_vec(), None, Some(*top)),
+
+            (Some(left_n), None) => (left_n.iter().copied().collect_vec(), Some(*left), None),
+            (Some(left_n), Some(top_n)) => (
+                left_n.intersection(top_n).copied().collect_vec(),
+                Some(*left),
+                Some(*top),
+            ),
+        }
+    };
+
+    // now we're off to the races
+    let pop_next = |open: &mut HashSet<Point>,
+                    map: &HashMap<usize, HashSet<usize>>,
+                    grid: &Vec<Vec<usize>>|
+     -> Option<Point> {
+        let next = open
+            .iter()
+            .min_by(|a, b| {
+                get_possibilities(map, grid, a)
+                    .0
+                    .len()
+                    .cmp(&get_possibilities(map, grid, b).0.len())
+            })
+            .copied();
+
+        if let Some(next) = next {
+            open.take(&next)
+        } else {
+            None
+        }
+    };
+    while let Some(next) = pop_next(&mut open, &map, &grid) {
+        // println!("popped {next:?}");
+        // find the intersection of remaining neighbors of the neigbors
+        let (possibilities, top, left) = get_possibilities(&map, &grid, &next);
+        if possibilities.len() > 1 {
+            println!("error: more than one to place found: {possibilities:?}");
+        }
+        let to_place = possibilities[0];
+        // println!("to place {to_place}");
+
+        // place it
         grid[next.x][next.y] = to_place;
+        done.insert(next);
+
+        // and remove from neightbor lists
+        clear_references(&mut map, to_place);
+        if let Some(left) = left {
+            map.get_mut(&left).unwrap().remove(&to_place);
+        }
+        if let Some(top) = top {
+            map.get_mut(&top).unwrap().remove(&to_place);
+        }
+
         // push new open neighbors
-        open.push(Open {
-            x: 0,
-            y: 1,
-            placed_neighbors: [grid[0][1], grid[1][0]].into_iter().collect(),
-        });
+        let right = Point {
+            x: next.x + 1,
+            y: next.y,
+        };
+        if right.x < size && !done.contains(&right) {
+            open.insert(right);
+        }
+        let below = Point {
+            x: next.x,
+            y: next.y + 1,
+        };
+        if below.y < size && !done.contains(&below) {
+            open.insert(below);
+        }
     }
 
-    "".to_string()
+    // println!("grid: {grid:?}");
+
+    // oh boy, now we have a grid!!
+    // quel effort...
+
+    // given by the assignment:
+    // light 1 is at (47, 30)
+    // light 2 is at (29, 59)
+    // light 3 is at (56, 35)
+    //
+    // we want: coordinates of light 2026
+
+    // lil helper to find the coords of a given point under a given set of transformations
+    let find_coord =
+        |node: usize, rotate: bool, flip_x: bool, flip_y: bool| -> Option<(usize, usize)> {
+            for x in 0..size {
+                for y in 0..size {
+                    let mut trans_x = x;
+                    let mut trans_y = y;
+                    if rotate {
+                        std::mem::swap(&mut trans_x, &mut trans_y);
+                    }
+                    if flip_x {
+                        trans_x = size - trans_x - 1;
+                    }
+                    if flip_y {
+                        trans_y = size - trans_y - 1;
+                    }
+                    if grid[trans_x][trans_y] == node {
+                        return Some((x, y));
+                    }
+                }
+            }
+            None
+        };
+
+    // we're not gonna try to be too clever about this, just try all the symmetries
+    // and whichever one makes the offsets the same for all three points is the right one
+
+    // neat iteration trick from: https://stackoverflow.com/a/65297217
+    const FT: &[bool; 2] = &[false, true];
+    for (&rotate, &flip_x, &flip_y) in iproduct!(FT, FT, FT) {
+        // println!("{rotate} {flip_x} {flip_y}");
+        let (x_1, y_1) = find_coord(1, rotate, flip_x, flip_y).unwrap();
+        // println!("coords for 1: {x_1}, {y_1}");
+        // println!("offset: {}, {}", 47 - x_1, 30 - y_1);
+        let (x_2, y_2) = find_coord(2, rotate, flip_x, flip_y).unwrap();
+        // println!("coords for 2: {x_2}, {y_2}");
+        // println!("offset: {}, {}", 29 - x_2, 59 - y_2);
+        let (x_3, y_3) = find_coord(3, rotate, flip_x, flip_y).unwrap();
+        // println!("coords for 3: {x_3}, {y_3}");
+        // println!("offset: {}, {}", 56 - x_3, 35 - y_3);
+
+        // if the offsets are the same for all the points
+        // then we know we've found the right transformation
+        if 47 - x_1 == 29 - x_2
+            && 30 - y_1 == 59 - y_2
+            && 29 - x_2 == 56 - x_3
+            && 59 - y_2 == 35 - y_3
+        {
+            // println!("we did it boys!");
+            // grab the coords for 2026 in the current transformation
+            let (x_2026, y_2026) = find_coord(2026, rotate, flip_x, flip_y).unwrap();
+            // add the offset and we should be golden!
+            return format!("{},{}", x_2026 + 47 - x_1, y_2026 + 30 - y_1);
+
+            // despite our sloppiness and many allocations all over the place in this solution
+            // we're still getting in at about ~100ms for a solve, so i'll call that good enough
+        }
+    }
+    unreachable!("in theory...")
 }
+
+// an older attempt that didn't end up working out
+// but i thought it was cute, so left here for your curiosity
+// (and because i couldn't get msyelf to just delete it all)
 
 // #[derive(Debug, Clone, Eq, PartialEq)]
 // struct Distance {
